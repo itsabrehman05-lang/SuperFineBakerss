@@ -1,0 +1,40 @@
+name: Build SuperFineBakers & Create Installer
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '6.0.x'
+      - name: Restore NuGet packages
+        run: dotnet restore SuperFineBakers\SuperFineBakers.csproj
+      - name: Build Release (publish)
+        run: dotnet publish SuperFineBakers\SuperFineBakers.csproj -c Release -r win-x64 --self-contained false -o release
+      - name: Install Chocolatey (if not present)
+        shell: powershell
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process -Force
+          iex ((New-Object System.Net.WebClient).DownloadString('https://chocolatey.org/install.ps1'))
+      - name: Install Inno Setup via choco
+        shell: powershell
+        run: |
+          choco install -y innosetup
+      - name: Compile Inno Setup script to create installer
+        shell: powershell
+        run: |
+          $iss = "SuperFineBakers_installer.iss"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" $iss
+      - name: Upload EXE and Installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperFineBakers-artifacts
+          path: |
+            release\SuperFineBakers.exe
+            Output\SuperFineBakersSetup.exe
